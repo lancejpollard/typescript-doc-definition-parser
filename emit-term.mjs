@@ -79,11 +79,12 @@ export function extractDocLine(node, sourceFile, tsApi) {
       .join(' ')
       .replace(/\{@link\s+([^}]+)\}/g, '$1')
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
       .replace(/`([^`]+)`/g, '$1')
       .replace(/\s+/g, ' ')
       .trim()
 
-    if (!cleaned) continue
+    if (!cleaned || cleaned === 'MDN Reference') continue
     if (cleaned.length > 140) {
       const cut = cleaned.lastIndexOf(' ', 137)
       cleaned = `${cleaned.slice(0, cut > 60 ? cut : 137).trim()}...`
@@ -533,7 +534,7 @@ function resolveTypeIr(ir, scopeHeads, selfKebab, resolveImport, imports) {
 
   if (ir.kind === 'simple') {
     if (ir.name === 'maybe') {
-      imports.set('maybe', '@term/base/maybe')
+      imports.set('maybe', '@term/platform/shared/maybe')
     } else if (ir.name === 'or') {
       imports.set('or', '@term/platform/shared/or')
     } else if (ir.name === 'and') {
@@ -544,7 +545,7 @@ function resolveTypeIr(ir, scopeHeads, selfKebab, resolveImport, imports) {
 
   if (ir.kind === 'generic') {
     if (ir.name === 'maybe') {
-      imports.set('maybe', '@term/base/maybe')
+      imports.set('maybe', '@term/platform/shared/maybe')
     } else if (ir.name === 'or') {
       imports.set('or', '@term/platform/shared/or')
     } else if (ir.name === 'and') {
