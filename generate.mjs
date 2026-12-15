@@ -116,22 +116,22 @@ function classifyNodeFile(relPath) {
     return null
   }
   if (relPath.startsWith('web-globals/')) {
-    return { category: 'node', moduleName: 'web-globals' }
+    return { category: 'node', moduleName: 'web-globals', hostModule: 'global:globalThis' }
   }
   if (relPath === 'buffer.buffer.d.ts') {
-    return { category: 'node', moduleName: 'buffer' }
+    return { category: 'node', moduleName: 'buffer', hostModule: 'node:buffer' }
   }
   if (relPath === 'inspector.generated.d.ts') {
-    return { category: 'node', moduleName: 'inspector' }
+    return { category: 'node', moduleName: 'inspector', hostModule: 'node:inspector' }
   }
-  if (relPath === 'globals.typedarray.d.ts') {
-    return { category: 'node', moduleName: 'globals' }
+  if (relPath === 'globals.typedarray.d.ts' || relPath === 'globals.d.ts' || relPath === 'globals.global.d.ts') {
+    return { category: 'node', moduleName: 'globals', hostModule: 'global:globalThis' }
   }
   const withoutExt = relPath.replace(/\.d\.ts$/, '')
   const segments = withoutExt.split('/').map(toKebab).filter(Boolean)
   const moduleName = segments.join('-')
   if (!moduleName) return null
-  return { category: 'node', moduleName }
+  return { category: 'node', moduleName, hostModule: `node:${withoutExt}` }
 }
 
 function createModuleStore() {
@@ -717,9 +717,14 @@ async function main() {
     parsedSourceFiles += 1
   }
 
+  const moduleHostModules = new Map()
+
   for (const file of walkFiles(nodeDir)) {
     const target = classifyNodeFile(file.rel)
     if (!target) continue
+    if (target.hostModule && !moduleHostModules.has(`${target.category}/${target.moduleName}`)) {
+      moduleHostModules.set(`${target.category}/${target.moduleName}`, target.hostModule)
+    }
     const content = fs.readFileSync(file.full, 'utf8')
     const sourceFile = tsApi.createSourceFile(
       file.full,
@@ -786,7 +791,30 @@ async function main() {
 
       for (const kebab of sortedSymbols) {
         const record = symbols.get(kebab)
-        const content = emitSymbolFile(record, resolver)
+        let hostAnchor
+        if (category === 'node') {
+          const hostModule =
+            moduleHostModules.get(`node/${moduleName}`) ?? `node:${moduleName}`
+          const hostAlias =
+            hostModule === 'global:globalThis'
+              ? 'platform-global-this'
+              : `platform-${toKebab(hostModule)}`
+          hostAnchor = { module: hostModule, alias: hostAlias }
+        } else if (
+          record.kind === 'form' &&
+          /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(record.hostName || '')
+        ) {
+          hostAnchor = {
+            module: `global:${record.hostName}`,
+            alias: `platform-global-${record.kebab}`,
+          }
+        } else {
+          hostAnchor = {
+            module: 'global:globalThis',
+            alias: 'platform-global-this',
+          }
+        }
+        const content = emitSymbolFile(record, resolver, hostAnchor)
         const filePath = path.join(options.out, category, moduleName, `${kebab}.term`)
         writeTermFile(filePath, content)
         moduleExports.push(`@term/platform/${category}/${moduleName}/${kebab}`)

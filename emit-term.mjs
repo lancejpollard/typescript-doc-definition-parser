@@ -529,7 +529,7 @@ export function mapParameters(paramNodes, context, tsApi) {
   return result
 }
 
-function resolveTypeIr(ir, scopeHeads, selfKebab, resolveImport, imports) {
+function resolveTypeIr(ir, scopeHeads, selfKebab, resolveImport, imports, allowSelfRef = true) {
   if (!ir) return makeSimple('dynamic')
 
   if (ir.kind === 'simple') {
@@ -552,7 +552,7 @@ function resolveTypeIr(ir, scopeHeads, selfKebab, resolveImport, imports) {
       imports.set('and', '@term/platform/shared/and')
     }
     const resolvedArgs = ir.args.map(arg =>
-      resolveTypeIr(arg, scopeHeads, selfKebab, resolveImport, imports),
+      resolveTypeIr(arg, scopeHeads, selfKebab, resolveImport, imports, allowSelfRef),
     )
 
     // Re-deduplicate `or` / `and` after unresolved refs collapse to `dynamic`.
@@ -588,7 +588,7 @@ function resolveTypeIr(ir, scopeHeads, selfKebab, resolveImport, imports) {
   if (ir.kind === 'task') {
     const resolvedParams = ir.params.map(p => ({
       ...p,
-      type: resolveTypeIr(p.type, scopeHeads, selfKebab, resolveImport, imports),
+      type: resolveTypeIr(p.type, scopeHeads, selfKebab, resolveImport, imports, allowSelfRef),
     }))
     const resolvedRet = resolveTypeIr(
       ir.returnType,
@@ -596,6 +596,7 @@ function resolveTypeIr(ir, scopeHeads, selfKebab, resolveImport, imports) {
       selfKebab,
       resolveImport,
       imports,
+      allowSelfRef,
     )
     return {
       kind: 'task',
@@ -609,7 +610,7 @@ function resolveTypeIr(ir, scopeHeads, selfKebab, resolveImport, imports) {
     if (scopeHeads.has(ir.shortKebab)) {
       return makeSimple(ir.shortKebab)
     }
-    if (ir.shortKebab === selfKebab || ir.qualifiedKebab === selfKebab) {
+    if (allowSelfRef && (ir.shortKebab === selfKebab || ir.qualifiedKebab === selfKebab)) {
       return makeSimple(selfKebab)
     }
     if (BUILTIN_TYPES.has(ir.shortKebab) && ir.rawName === ir.shortKebab) {
@@ -621,14 +622,14 @@ function resolveTypeIr(ir, scopeHeads, selfKebab, resolveImport, imports) {
       return makeSimple('dynamic')
     }
 
-    if (found.kebab !== selfKebab) {
+    if (!allowSelfRef || found.kebab !== selfKebab) {
       imports.set(found.kebab, found.importPath)
     }
 
     if (found.headCount > 0 && ir.args.length > 0) {
       const capped = ir.args
         .slice(0, found.headCount)
-        .map(arg => resolveTypeIr(arg, scopeHeads, selfKebab, resolveImport, imports))
+        .map(arg => resolveTypeIr(arg, scopeHeads, selfKebab, resolveImport, imports, allowSelfRef))
       return makeGeneric(found.kebab, capped)
     }
     return makeSimple(found.kebab)
@@ -729,7 +730,7 @@ function emitTaskBlock(task, indent, lines) {
   emitLikeBlock(task.returnType, indent + 2, lines)
 }
 
-export function emitSymbolFile(record, resolveImport) {
+export function emitSymbolFile(record, resolveImport, hostAnchor = null) {
   const imports = new Map()
   const selfKebab = record.kebab
 
@@ -801,6 +802,10 @@ export function emitSymbolFile(record, resolveImport) {
       bodyLines.push(`  base ${b}`)
     }
     if (record.cases && record.cases.length > 0) {
+      const allTextCases = record.cases.every(c => c.textValue !== undefined)
+      if (allTextCases) {
+        bodyLines.push('  mark text')
+      }
       for (const c of record.cases) {
         if (c.textValue !== undefined) {
           bodyLines.push(`  case ${c.kebab}, text '${escapeTermText(c.textValue)}'`)
@@ -832,7 +837,7 @@ export function emitSymbolFile(record, resolveImport) {
       const taskHeads = new Set(overload.heads)
       const resolvedParams = overload.params.map(p => ({
         ...p,
-        type: resolveTypeIr(p.type, taskHeads, selfKebab, resolveImport, imports),
+        type: resolveTypeIr(p.type, taskHeads, selfKebab, resolveImport, imports, false),
       }))
       const resolvedRet = resolveTypeIr(
         overload.returnType,
@@ -840,6 +845,7 @@ export function emitSymbolFile(record, resolveImport) {
         selfKebab,
         resolveImport,
         imports,
+        false,
       )
       const sigKey = `${overload.kebab}(${resolvedParams.map(p => `${p.name}:${typeIrKey(p.type)}:${p.optional}:${p.rest}`).join(',')})->${overload.isAsync}:${typeIrKey(resolvedRet)}`
       if (seenTaskSigs.has(sigKey)) continue
@@ -861,6 +867,7 @@ export function emitSymbolFile(record, resolveImport) {
       selfKebab,
       resolveImport,
       imports,
+      false,
     )
     if (record.doc) {
       bodyLines.push(`# ${record.doc}`)
@@ -892,6 +899,14 @@ export function emitSymbolFile(record, resolveImport) {
     for (const n of names) {
       headerLines.push(`  find ${n}`)
     }
+    headerLines.push('')
+  }
+
+  if (hostAnchor && hostAnchor.module && hostAnchor.alias) {
+    headerLines.push('dock load')
+    headerLines.push(
+      `  load '${escapeTermText(hostAnchor.module)}', name ${hostAnchor.alias}`,
+    )
     headerLines.push('')
   }
 
