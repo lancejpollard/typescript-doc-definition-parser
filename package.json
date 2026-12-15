@@ -1,17 +1,14 @@
 {
-  "dependencies": {
-    "@babel/parser": "^7.17.3",
-    "change-case": "^4.1.2",
-    "escape-html": "^1.0.3",
-    "fs-readdir-recursive": "^1.1.0",
-    "html-to-markdown": "^1.0.0",
-    "install": "^0.13.0",
-    "mkdirp": "^1.0.4",
-    "npm": "^8.5.4",
-    "recursive-readdir-async": "^1.2.1",
-    "striptags": "^4.0.0-alpha.2",
-    "to-case": "^2.0.0",
-    "turndown": "^7.1.1",
-    "yaml": "^1.10.2"
-  }
+  "name": "typescript-doc-definition-parser",
+  "version": "2.0.0",
+  "description": "Fetch upstream TypeScript and @types/node .d.ts definitions and emit Term 3.8 .term platform bindings using the TypeScript Compiler API.",
+  "type": "module",
+  "scripts": {
+    "fetch": "node fetch.mjs",
+    "generate": "node generate.mjs"
+  },
+  "peerDependencies": {
+    "typescript": ">=5.0.0"
+  },
+  "license": "Apache-2.0"
 }

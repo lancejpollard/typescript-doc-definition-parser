@@ -1,0 +1,19 @@
+{
+  "fetchedAt": "2026-12-15T21:44:11.125Z",
+  "typescript": {
+    "source": "npm",
+    "version": "7.0.2",
+    "tarball": "https://registry.npmjs.org/@typescript/typescript-darwin-arm64/-/typescript-darwin-arm64-7.0.2.tgz",
+    "shasum": "a55fdfcfa58df58d27db2237cde6a5c1e35a7235",
+    "directory": "sources/typescript",
+    "fileCount": 108
+  },
+  "node": {
+    "source": "npm",
+    "version": "26.6.12",
+    "tarball": "https://registry.npmjs.org/@types/node/-/node-26.6.12.tgz",
+    "shasum": "955dca42dec0bea2a6898e0fdc52f40171ccabac",
+    "directory": "sources/node",
+    "fileCount": 89
+  }
+}
