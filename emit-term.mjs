@@ -719,7 +719,7 @@ function emitTaskBlock(task, indent, lines) {
   }
   lines.push(`${pad}task ${task.kebab}, name '${escapeTermText(task.hostName)}'`)
   for (const h of task.heads) {
-    lines.push(`${pad}  head ${h}`)
+    lines.push(`${pad}  suit ${h}`)
   }
   if (task.isAsync) {
     lines.push(`${pad}  mark async`)
@@ -796,7 +796,7 @@ export function emitSymbolFile(record, resolveImport, hostAnchor = null) {
     bodyLines.push(`form ${record.kebab}, name '${escapeTermText(record.hostName)}'`)
 
     for (const h of record.heads) {
-      bodyLines.push(`  head ${h}`)
+      bodyLines.push(`  suit ${h}`)
     }
     for (const b of resolvedBases) {
       bodyLines.push(`  base ${b}`)
@@ -903,9 +903,8 @@ export function emitSymbolFile(record, resolveImport, hostAnchor = null) {
   }
 
   if (hostAnchor && hostAnchor.module && hostAnchor.alias) {
-    headerLines.push('dock load')
     headerLines.push(
-      `  load '${escapeTermText(hostAnchor.module)}', name ${hostAnchor.alias}`,
+      `bind ${hostAnchor.alias}, name '${escapeTermText(hostAnchor.module)}'`,
     )
     headerLines.push('')
   }
